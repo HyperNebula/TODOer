@@ -143,7 +143,12 @@ function taskMatchesNonTextFilters(task: Task, filter: FilterState): boolean {
     return false;
   }
 
-  if (filter.projectFilter === "projects" && !task.isProject) return false;
+  if (
+    (filter.projectFilter === "projects" || filter.projectFilter === "projects-and-subtasks") &&
+    !task.isProject
+  ) {
+    return false;
+  }
   if (filter.projectFilter === "non-projects" && task.isProject) return false;
 
   return true;
@@ -174,11 +179,16 @@ export function filterTasksTreeAware(
   const tree = buildTree(tasks);
   const visibleIds = new Set<string>();
   const searchTerm = filter.titleContains.toLowerCase();
+  const includeDescendants =
+    includeProjectSubtasks || filter.projectFilter === "projects-and-subtasks";
 
   function nodeMatches(node: TreeNode, matchingProjectAncestor = false): boolean {
     const archivedExcluded = !filter.showArchived && node.task.archived;
     const excludedByProjectFilter =
       (filter.projectFilter === "projects" && !node.task.isProject) ||
+      (filter.projectFilter === "projects-and-subtasks" &&
+        !matchingProjectAncestor &&
+        !node.task.isProject) ||
       (filter.projectFilter === "non-projects" && node.task.isProject);
 
     const ownMatch =
@@ -190,7 +200,7 @@ export function filterTasksTreeAware(
     // context for a matching child must not pull in unrelated siblings.
     const descendantsMatch =
       matchingProjectAncestor ||
-      (includeProjectSubtasks && !!node.task.isProject && ownMatch);
+      (includeDescendants && !!node.task.isProject && ownMatch);
 
     let childMatch = false;
     for (const child of node.children) {

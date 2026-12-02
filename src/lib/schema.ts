@@ -53,7 +53,7 @@ const filterSchema = z.object({
   createdAfter: z.string().nullable(),
   showArchived: z.boolean(),
   flatView: z.boolean(),
-  projectFilter: z.enum(["all", "projects", "non-projects"]),
+  projectFilter: z.enum(["all", "projects", "projects-and-subtasks", "non-projects"]),
 });
 
 const taskListFileSchema = z.object({

@@ -256,4 +256,43 @@ describe("project filtering", () => {
     ]);
     expect(tasks.find((task) => task.id === "nested-child")?.parentId).toBe("nested");
   });
+
+  it("includes matching projects and their subtasks for projects-and-subtasks while excluding standalone non-projects", () => {
+    const tasks = [
+      ...projectTasks.map((task) =>
+        task.id === "project" ? { ...task, category: "Research" } : task,
+      ),
+      createTask({ id: "standalone", title: "Standalone note", category: "Research" }),
+    ];
+
+    const filtered = filterTasksTreeAware(
+      tasks,
+      {
+        ...DEFAULT_FILTER,
+        category: "resea",
+        projectFilter: "projects-and-subtasks",
+      },
+      false,
+    );
+
+    expect(filtered.map(({ id, parentId }) => ({ id, parentId }))).toEqual([
+      { id: "project", parentId: null },
+      { id: "child", parentId: "project" },
+      { id: "grandchild", parentId: "child" },
+      { id: "nested", parentId: "project" },
+      { id: "nested-child", parentId: "nested" },
+    ]);
+  });
+
+  it("excludes archived subtasks and non-matching siblings under projects-and-subtasks", () => {
+    const tasks = projectTasks.map((task) => {
+      if (task.id === "nested") return { ...task, category: "Research" };
+      if (task.id === "nested-child") return { ...task, archived: true };
+      return task;
+    });
+
+    expect(
+      filteredIds(tasks, { category: "resea", projectFilter: "projects-and-subtasks" }),
+    ).toEqual(["project", "nested"]);
+  });
 });

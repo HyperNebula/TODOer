@@ -82,6 +82,7 @@ export function FilterBar({ filter, onChange, onClear, onSavePreset }: FilterBar
         >
           <option value="all">All</option>
           <option value="projects">Projects</option>
+          <option value="projects-and-subtasks">Projects &amp; Subtasks</option>
           <option value="non-projects">Non-Projects</option>
         </select>
       </label>

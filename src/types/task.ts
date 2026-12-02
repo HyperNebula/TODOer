@@ -99,7 +99,7 @@ export interface FilterState {
   createdAfter: string | null;
   showArchived: boolean;
   flatView: boolean;
-  projectFilter: "all" | "projects" | "non-projects";
+  projectFilter: "all" | "projects" | "projects-and-subtasks" | "non-projects";
 }
 
 export const DEFAULT_VISIBLE_COLUMNS: ColumnId[] = [...COLUMN_IDS];
