@@ -399,6 +399,7 @@ const DEFAULT_SETTINGS = {
   filterPresetPanelPosition: "hidden" as "left" | "right" | "top" | "hidden",
   filterPresetPanelOpen: false,
   showPastDue: false,
+  includeProjectSubtasks: true,
   taskDrawerWidth: 240,
   highlightOverdueTasks: true,
 };
@@ -439,6 +440,7 @@ export interface SettingsState {
   filterPresetPanelPosition: "left" | "right" | "top" | "hidden";
   filterPresetPanelOpen: boolean;
   showPastDue: boolean;
+  includeProjectSubtasks: boolean;
   taskDrawerWidth: number;
   highlightOverdueTasks: boolean;
 
@@ -479,6 +481,7 @@ export interface SettingsState {
   setFilterPresetPanelPosition: (position: "left" | "right" | "top" | "hidden") => void;
   setFilterPresetPanelOpen: (open: boolean) => void;
   setShowPastDue: (show: boolean) => void;
+  setIncludeProjectSubtasks: (include: boolean) => void;
   setTaskDrawerWidth: (width: number) => void;
   setHighlightOverdueTasks: (highlight: boolean) => void;
   loadSettings: () => Promise<void>;
@@ -551,6 +554,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   setFilterPresetPanelPosition: (position) => set({ filterPresetPanelPosition: position }),
   setFilterPresetPanelOpen: (open) => set({ filterPresetPanelOpen: open }),
   setShowPastDue: (show) => set({ showPastDue: show }),
+  setIncludeProjectSubtasks: (include) => set({ includeProjectSubtasks: include }),
   setTaskDrawerWidth: (width) => set({ taskDrawerWidth: width }),
   setHighlightOverdueTasks: (highlight) => set({ highlightOverdueTasks: highlight }),
 
@@ -593,6 +597,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         filterPresetPanelPosition?: "left" | "right" | "top" | "hidden";
         filterPresetPanelOpen?: boolean;
         showPastDue?: boolean;
+        includeProjectSubtasks?: boolean;
         taskDrawerWidth?: number;
         highlightOverdueTasks?: boolean;
       }>("settings_v1");
@@ -633,6 +638,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
           ...(saved.filterPresetPanelPosition && { filterPresetPanelPosition: saved.filterPresetPanelPosition }),
           ...(saved.filterPresetPanelOpen !== undefined && { filterPresetPanelOpen: saved.filterPresetPanelOpen }),
           ...(saved.showPastDue !== undefined && { showPastDue: saved.showPastDue }),
+          ...(saved.includeProjectSubtasks !== undefined && { includeProjectSubtasks: saved.includeProjectSubtasks }),
           ...(saved.taskDrawerWidth !== undefined && { taskDrawerWidth: saved.taskDrawerWidth }),
           ...(saved.highlightOverdueTasks !== undefined && { highlightOverdueTasks: saved.highlightOverdueTasks }),
           settingsLoaded: true,
@@ -685,6 +691,7 @@ useSettingsStore.subscribe((state) => {
     filterPresetPanelPosition: state.filterPresetPanelPosition,
     filterPresetPanelOpen: state.filterPresetPanelOpen,
     showPastDue: state.showPastDue,
+    includeProjectSubtasks: state.includeProjectSubtasks,
     taskDrawerWidth: state.taskDrawerWidth,
     highlightOverdueTasks: state.highlightOverdueTasks,
   };

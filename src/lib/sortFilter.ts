@@ -152,6 +152,7 @@ function taskMatchesNonTextFilters(task: Task, filter: FilterState): boolean {
 export function filterTasksTreeAware(
   tasks: Task[],
   filter: FilterState,
+  includeProjectSubtasks = true,
 ): Task[] {
   const hasActiveFilter =
     filter.priorityMin !== null ||
@@ -175,31 +176,35 @@ export function filterTasksTreeAware(
   const searchTerm = filter.titleContains.toLowerCase();
 
   function nodeMatches(node: TreeNode, matchingProjectAncestor = false): boolean {
-    const textMatch = taskMatchesText(node.task, searchTerm);
-    const selfMatch = (textMatch || matchingProjectAncestor) &&
+    const archivedExcluded = !filter.showArchived && node.task.archived;
+    const excludedByProjectFilter =
+      (filter.projectFilter === "projects" && !node.task.isProject) ||
+      (filter.projectFilter === "non-projects" && node.task.isProject);
+
+    const ownMatch =
+      taskMatchesText(node.task, searchTerm) &&
       taskMatchesNonTextFilters(node.task, filter);
-    // Only a project's own text match includes its subtree. Being retained as
+    const selfMatch = ownMatch || (matchingProjectAncestor && !archivedExcluded);
+
+    // Only a project's own match includes its subtree. Being retained as
     // context for a matching child must not pull in unrelated siblings.
-    const descendantsMatchText = matchingProjectAncestor ||
-      (searchTerm !== "" && !!node.task.isProject && textMatch);
-    
+    const descendantsMatch =
+      matchingProjectAncestor ||
+      (includeProjectSubtasks && !!node.task.isProject && ownMatch);
+
     let childMatch = false;
     for (const child of node.children) {
-      if (nodeMatches(child, descendantsMatchText)) {
+      if (nodeMatches(child, descendantsMatch)) {
         childMatch = true;
       }
     }
 
-    const excludedByProjectFilter = 
-      (filter.projectFilter === "projects" && !node.task.isProject) ||
-      (filter.projectFilter === "non-projects" && node.task.isProject);
-
     const hasVisibleContent = selfMatch || childMatch;
 
-    if (hasVisibleContent && !excludedByProjectFilter) {
+    if (hasVisibleContent && !archivedExcluded && !excludedByProjectFilter) {
       visibleIds.add(node.task.id);
     }
-    
+
     return hasVisibleContent;
   }
 

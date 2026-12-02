@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { useTaskStore } from "./taskStore";
+import { useSettingsStore } from "./settingsStore";
 import { createEmptyTaskList, createTask, DEFAULT_FILTER } from "../types/task";
 
 describe("taskStore - selection", () => {
@@ -122,15 +123,16 @@ describe("taskStore - selection", () => {
 
 describe("taskStore - project search results", () => {
   beforeEach(() => {
+    useSettingsStore.setState({ includeProjectSubtasks: true });
     const file = createEmptyTaskList("Search test");
     file.tasks = [
-      createTask({ id: "project", title: "Website launch", isProject: true }),
-      createTask({ id: "child", title: "Write copy", parentId: "project", order: 0 }),
-      createTask({ id: "grandchild", title: "Proofread", parentId: "child" }),
-      createTask({ id: "sibling", title: "Create logo", parentId: "project", order: 1 }),
-      createTask({ id: "outside", title: "Website redesign", isProject: true, order: 1 }),
-      createTask({ id: "outside-child", title: "Review layout", parentId: "outside" }),
-      createTask({ id: "unrelated", title: "Buy groceries", order: 2 }),
+      createTask({ id: "project", title: "Website launch", isProject: true, category: "Work", priority: 8 }),
+      createTask({ id: "child", title: "Write copy", parentId: "project", order: 0, priority: 2 }),
+      createTask({ id: "grandchild", title: "Proofread", parentId: "child", priority: 1 }),
+      createTask({ id: "sibling", title: "Create logo", parentId: "project", order: 1, priority: 3 }),
+      createTask({ id: "outside", title: "Website redesign", isProject: true, order: 1, category: "Work", priority: 8 }),
+      createTask({ id: "outside-child", title: "Review layout", parentId: "outside", priority: 2 }),
+      createTask({ id: "unrelated", title: "Buy groceries", order: 2, priority: 1 }),
     ];
     useTaskStore.setState({
       file, filter: { ...DEFAULT_FILTER, titleContains: "website" },
@@ -204,5 +206,30 @@ describe("taskStore - project search results", () => {
       tasks.map((task) => task.id),
     );
     expect(useTaskStore.getState().file.tasks).toEqual(tasks);
+  });
+
+  it("includes project subtasks for non-text filters by default and respects includeProjectSubtasks setting", () => {
+    expect(useSettingsStore.getState().includeProjectSubtasks).toBe(true);
+
+    useTaskStore.getState().setFilter({ titleContains: "", category: "work", priorityMin: 7 });
+    expect(useTaskStore.getState().getFlatRows().map((row) => row.task.id)).toEqual([
+      "project", "child", "grandchild", "sibling", "outside", "outside-child",
+    ]);
+
+    useSettingsStore.getState().setIncludeProjectSubtasks(false);
+    expect(useTaskStore.getState().getFlatRows().map((row) => row.task.id)).toEqual([
+      "project", "outside",
+    ]);
+
+    useTaskStore.getState().setFilter({ titleContains: "website", category: "", priorityMin: null });
+    expect(useTaskStore.getState().getFlatRows().map((row) => row.task.id)).toEqual([
+      "project", "outside",
+    ]);
+
+    useSettingsStore.getState().resetSettings();
+    expect(useSettingsStore.getState().includeProjectSubtasks).toBe(true);
+    expect(useTaskStore.getState().getFlatRows().map((row) => row.task.id)).toEqual([
+      "project", "child", "grandchild", "sibling", "outside", "outside-child",
+    ]);
   });
 });

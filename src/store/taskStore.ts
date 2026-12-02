@@ -127,7 +127,8 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       tasks = tasks.filter(t => keep.has(t.id));
     }
 
-    tasks = filterTasksTreeAware(tasks, filter);
+    const includeProjectSubtasks = useSettingsStore.getState().includeProjectSubtasks;
+    tasks = filterTasksTreeAware(tasks, filter, includeProjectSubtasks);
     tasks = filter.flatView
       ? sortTasksFlat(tasks, sort)
       : sortTasksWithinTree(tasks, sort);

@@ -72,6 +72,7 @@ export function CalendarSettingsDialog({ onClose, initialTab = "appearance" }: P
     showTimeblockTimes,
     defaultAppView,
     showPastDue,
+    includeProjectSubtasks,
     setActiveThemeId,
     saveCustomTheme,
     deleteCustomTheme,
@@ -88,6 +89,7 @@ export function CalendarSettingsDialog({ onClose, initialTab = "appearance" }: P
     setShowTimeblockTimes,
     setDefaultAppView,
     setShowPastDue,
+    setIncludeProjectSubtasks,
     resetSettings,
   } = useSettingsStore();
 
@@ -274,6 +276,19 @@ export function CalendarSettingsDialog({ onClose, initialTab = "appearance" }: P
                 </label>
                 <span style={{ fontSize: "0.85em", color: "var(--text-muted)", marginLeft: "24px", display: "block", marginTop: "4px" }}>
                   When using quick date filter buttons (Due Today, This Week, etc.), also show tasks whose due date has already passed.
+                </span>
+              </div>
+              <div className="settings-group">
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: "normal" }}>
+                  <input
+                    type="checkbox"
+                    checked={includeProjectSubtasks}
+                    onChange={(e) => setIncludeProjectSubtasks(e.target.checked)}
+                  />
+                  <strong>Include Project Subtasks When Filtering</strong>
+                </label>
+                <span style={{ fontSize: "0.85em", color: "var(--text-muted)", marginLeft: "24px", display: "block", marginTop: "4px" }}>
+                  When a project matches the active filters, also show its subtasks even if they do not match on their own.
                 </span>
               </div>
               <div className="settings-group">

@@ -99,9 +99,9 @@ describe("sortFilter", () => {
   });
 });
 
-describe("project Title / Notes filtering", () => {
+describe("project filtering", () => {
   const projectTasks = [
-    createTask({ id: "parent", title: "Work" }),
+    createTask({ id: "parent", title: "Work", category: "General", priority: 1 }),
     createTask({ id: "project", title: "Website launch", isProject: true, parentId: "parent" }),
     createTask({ id: "child", title: "Write copy", parentId: "project" }),
     createTask({ id: "grandchild", title: "Proofread", parentId: "child" }),
@@ -111,12 +111,19 @@ describe("project Title / Notes filtering", () => {
     createTask({ id: "unrelated", title: "Buy groceries", parentId: "sibling" }),
   ];
 
-  function filteredIds(tasks: Task[], filter: Partial<FilterState> = {}) {
-    return filterTasksTreeAware(tasks, {
-      ...DEFAULT_FILTER,
-      titleContains: "WEBSITE",
-      ...filter,
-    }).map((task) => task.id);
+  function filteredIds(
+    tasks: Task[],
+    filter: Partial<FilterState> = {},
+    includeProjectSubtasks = true,
+  ) {
+    return filterTasksTreeAware(
+      tasks,
+      {
+        ...DEFAULT_FILTER,
+        ...filter,
+      },
+      includeProjectSubtasks,
+    ).map((task) => task.id);
   }
 
   it.each(["title", "notes"] as const)("includes all descendants when a project's %s matches", (field) => {
@@ -124,7 +131,7 @@ describe("project Title / Notes filtering", () => {
       ? { ...task, title: "Launch", [field]: "Website launch" }
       : task);
 
-    expect(filteredIds(tasks)).toEqual([
+    expect(filteredIds(tasks, { titleContains: "WEBSITE" })).toEqual([
       "parent", "project", "child", "grandchild", "nested", "nested-child",
     ]);
   });
@@ -140,7 +147,7 @@ describe("project Title / Notes filtering", () => {
       ? { ...task, isProject: false }
       : task);
 
-    expect(filteredIds(tasks)).toEqual(["parent", "project"]);
+    expect(filteredIds(tasks, { titleContains: "WEBSITE" })).toEqual(["parent", "project"]);
   });
 
   it("does not include a nested project's siblings when only that project matches", () => {
@@ -149,40 +156,68 @@ describe("project Title / Notes filtering", () => {
     ]);
   });
 
-  const otherFilters: [string, Partial<FilterState>, Partial<Task>][] = [
-    ["minimum priority", { priorityMin: 5 }, { priority: 2 }],
-    ["maximum priority", { priorityMax: 5 }, { priority: 9 }],
-    ["category", { category: "work" }, { category: "Home" }],
-    ["done", { done: "done" }, { done: false }],
-    ["not done", { done: "not_done" }, { done: true }],
-    ["due after", { dueAfter: "2026-11-01" }, { dueDate: "2026-10-01" }],
-    ["due before", { dueBefore: "2026-11-30" }, { dueDate: "2026-12-01" }],
-    ["missing due date", { dueBefore: "2026-11-30" }, { dueDate: null }],
-    ["created after", { createdAfter: "2026-11-01" }, { createdAt: "2026-10-01T00:00:00Z" }],
-    ["created before", { createdBefore: "2026-11-30" }, { createdAt: "2026-12-01T00:00:00Z" }],
-    ["archived visibility", {}, { archived: true }],
+  const filterCases: [string, Partial<FilterState>, Partial<Task>, Partial<Task>][] = [
+    ["title/notes search", { titleContains: "website" }, { title: "Website" }, { title: "Write copy" }],
+    ["minimum priority", { priorityMin: 7 }, { priority: 8 }, { priority: 2 }],
+    ["maximum priority", { priorityMax: 3 }, { priority: 2 }, { priority: 9 }],
+    ["category", { category: "work" }, { category: "Work" }, { category: "Home" }],
+    ["done", { done: "done" }, { done: true }, { done: false }],
+    ["not done", { done: "not_done" }, { done: false }, { done: true }],
+    ["due after", { dueAfter: "2026-11-01" }, { dueDate: "2026-11-15" }, { dueDate: "2026-10-01" }],
+    ["due before", { dueBefore: "2026-11-30" }, { dueDate: "2026-11-15" }, { dueDate: "2026-12-01" }],
+    ["missing due date", { dueBefore: "2026-11-30" }, { dueDate: "2026-11-15" }, { dueDate: null }],
+    ["created after", { createdAfter: "2026-11-01" }, { createdAt: "2026-11-15T00:00:00Z" }, { createdAt: "2026-10-01T00:00:00Z" }],
+    ["created before", { createdBefore: "2026-11-30" }, { createdAt: "2026-11-15T00:00:00Z" }, { createdAt: "2026-12-01T00:00:00Z" }],
   ];
 
-  it.each(otherFilters)("still applies %s to descendants", (_name, filter, excludedFields) => {
-    const tasks = [
-      createTask({ id: "project", title: "Website", isProject: true }),
-      createTask({
-        id: "included", title: "Write copy", parentId: "project", priority: 5,
-        category: "Work", done: filter.done === "done", dueDate: "2026-11-15",
-        createdAt: "2026-11-15T00:00:00Z",
-      }),
-    ];
-    tasks.push({ ...tasks[1], id: "excluded", ...excludedFields });
+  it.each(filterCases)(
+    "includes non-matching descendants for %s when includeProjectSubtasks is enabled",
+    (_name, filter, projectFields, childFields) => {
+      const base = {
+        priority: 5,
+        category: "",
+        done: false,
+        dueDate: null,
+        createdAt: "2026-11-10T00:00:00Z",
+      };
+      const tasks = [
+        createTask({ ...base, id: "project", title: "Project", isProject: true, ...projectFields }),
+        createTask({ ...base, id: "child", title: "Child", parentId: "project", ...childFields }),
+        createTask({ ...base, id: "grandchild", title: "Grandchild", parentId: "child", ...childFields }),
+        createTask({ ...base, id: "outside", title: "Outside", ...childFields }),
+      ];
 
-    expect(filteredIds(tasks, filter)).toEqual(["project", "included"]);
+      expect(filteredIds(tasks, filter, true)).toEqual(["project", "child", "grandchild"]);
+      expect(filteredIds(tasks, filter, false)).toEqual(["project"]);
+    },
+  );
+
+  it("includes descendants when a project matches combined filters", () => {
+    const tasks = [
+      createTask({ id: "project", title: "Website", category: "Work", priority: 8, isProject: true }),
+      createTask({ id: "child", title: "Write copy", category: "Personal", priority: 2, parentId: "project" }),
+      createTask({ id: "grandchild", title: "Proofread", category: "", priority: null, parentId: "child" }),
+    ];
+
+    const filter: Partial<FilterState> = {
+      titleContains: "website",
+      category: "work",
+      priorityMin: 7,
+    };
+
+    expect(filteredIds(tasks, filter, true)).toEqual(["project", "child", "grandchild"]);
+    expect(filteredIds(tasks, filter, false)).toEqual(["project"]);
   });
 
-  it("allows matching descendants when the project fails another filter", () => {
-    const tasks = projectTasks.map((task) => task.id === "project"
-      ? { ...task, priority: null }
-      : task);
-    expect(filteredIds(tasks, { priorityMin: 5 })).toEqual([
-      "parent", "project", "child", "grandchild", "nested", "nested-child",
+  it("does not include non-matching descendants when a project fails one of multiple active filters", () => {
+    const tasks = [
+      createTask({ id: "project", title: "Website", priority: 2, isProject: true }),
+      createTask({ id: "non-matching-child", title: "Write copy", priority: 8, parentId: "project" }),
+      createTask({ id: "matching-child", title: "Website logo", priority: 8, parentId: "project", order: 1 }),
+    ];
+
+    expect(filteredIds(tasks, { titleContains: "website", priorityMin: 5 })).toEqual([
+      "project", "matching-child",
     ]);
   });
 
@@ -191,37 +226,34 @@ describe("project Title / Notes filtering", () => {
       ? { ...task, archived: true }
       : task);
 
-    expect(filteredIds(tasks)).not.toContain("grandchild");
-    expect(filteredIds(tasks, { showArchived: true })).toContain("grandchild");
+    expect(filteredIds(tasks, { titleContains: "WEBSITE" })).not.toContain("grandchild");
+    expect(filteredIds(tasks, { titleContains: "WEBSITE", showArchived: true })).toContain("grandchild");
   });
 
-  it("respects Projects filtering while inheriting a project's text match", () => {
-    expect(filteredIds(projectTasks, { projectFilter: "projects" })).toEqual([
-      "project", "nested",
-    ]);
-  });
-
-  it("respects Non-Projects filtering and reconnects descendants to visible ancestors", () => {
-    const filtered = filterTasksTreeAware(projectTasks, {
-      ...DEFAULT_FILTER, titleContains: "website", projectFilter: "non-projects",
-    });
-
-    expect(filtered.map(({ id, parentId }) => ({ id, parentId }))).toEqual([
-      { id: "parent", parentId: null },
-      { id: "child", parentId: "parent" },
-      { id: "grandchild", parentId: "child" },
-      { id: "nested-child", parentId: "parent" },
-    ]);
-    expect(projectTasks.find((task) => task.id === "nested-child")?.parentId).toBe("nested");
-  });
-
-  it("does not broaden other filters when the search is empty", () => {
+  it("respects Projects filtering while keeping nested projects under a matching project", () => {
     const tasks = projectTasks.map((task) => task.id === "project"
       ? { ...task, priority: 9 }
       : task);
 
-    expect(filteredIds(tasks, { titleContains: "", priorityMin: 9 })).toEqual([
-      "parent", "project",
+    expect(filteredIds(tasks, { priorityMin: 9, projectFilter: "projects" })).toEqual([
+      "project", "nested",
     ]);
+  });
+
+  it("respects Non-Projects filtering and reconnects matching non-project descendants to visible ancestors", () => {
+    const tasks = projectTasks.map((task) =>
+      task.id === "nested-child" ? { ...task, title: "Website logo" } : task,
+    );
+    const filtered = filterTasksTreeAware(tasks, {
+      ...DEFAULT_FILTER,
+      titleContains: "website",
+      projectFilter: "non-projects",
+    });
+
+    expect(filtered.map(({ id, parentId }) => ({ id, parentId }))).toEqual([
+      { id: "parent", parentId: null },
+      { id: "nested-child", parentId: "parent" },
+    ]);
+    expect(tasks.find((task) => task.id === "nested-child")?.parentId).toBe("nested");
   });
 });

@@ -3,6 +3,7 @@ import type { Task } from "../../types/task";
 import { getPriorityColor } from "./colors";
 import { useSettingsStore } from "../../store/settingsStore";
 import { isTaskOverdue } from "../../lib/dateUtils";
+import { getDescendantIds } from "../../lib/treeUtils";
 
 interface TaskDrawerProps {
   tasks: Task[];
@@ -35,7 +36,7 @@ function comparePriority(a: Task, b: Task, dir: "asc" | "desc"): number {
  * Tasks are draggable onto the calendar time grid to create timeblocks.
  */
 export function TaskDrawer({ tasks, width = 240, onWidthChange, onClose }: TaskDrawerProps) {
-  const { showPastDue, highlightOverdueTasks } = useSettingsStore();
+  const { showPastDue, highlightOverdueTasks, includeProjectSubtasks } = useSettingsStore();
 
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
@@ -145,17 +146,36 @@ export function TaskDrawer({ tasks, width = 240, onWidthChange, onClose }: TaskD
     return true;
   });
 
+  const hasActiveFilter =
+    search !== "" ||
+    filterMode === "today" ||
+    filterMode === "today_tomorrow" ||
+    filterMode === "next_week";
+
+  const effectiveFiltered = useMemo(() => {
+    if (!hasActiveFilter || !includeProjectSubtasks) return baseFiltered;
+    const matchedIds = new Set(baseFiltered.map((t) => t.id));
+    for (const t of baseFiltered) {
+      if (t.isProject) {
+        for (const descId of getDescendantIds(tasks, t.id)) {
+          matchedIds.add(descId);
+        }
+      }
+    }
+    return tasks.filter((t) => !t.archived && matchedIds.has(t.id));
+  }, [tasks, baseFiltered, hasActiveFilter, includeProjectSubtasks]);
+
   const isPriorityMode = filterMode === "priority";
 
   const prioritySortedTasks = useMemo(() => {
     if (!isPriorityMode) return [];
-    return [...baseFiltered].sort((a, b) => comparePriority(a, b, prioritySortDir));
-  }, [baseFiltered, isPriorityMode, prioritySortDir]);
+    return [...effectiveFiltered].sort((a, b) => comparePriority(a, b, prioritySortDir));
+  }, [effectiveFiltered, isPriorityMode, prioritySortDir]);
 
   // Build tree only when not in priority mode
   const rootNodes: TreeNode[] = [];
   if (!isPriorityMode) {
-    const includedIds = new Set(baseFiltered.map(t => t.id));
+    const includedIds = new Set(effectiveFiltered.map(t => t.id));
     
     // Make sure parents of included items are also included
     let addedNew = true;
