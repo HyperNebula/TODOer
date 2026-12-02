@@ -19,7 +19,7 @@ vi.mock("@tauri-apps/plugin-store", () => ({
 }));
 
 vi.mock("@tauri-apps/api/app", () => ({
-  getVersion: vi.fn().mockResolvedValue("1.4.5"),
+  getVersion: vi.fn().mockResolvedValue("1.4.6"),
 }));
 
 vi.mock("./Updater", () => ({
@@ -27,7 +27,7 @@ vi.mock("./Updater", () => ({
 }));
 
 vi.stubGlobal("__CALENDAR_ENABLED__", false);
-vi.stubGlobal("__APP_VERSION__", "1.4.5");
+vi.stubGlobal("__APP_VERSION__", "1.4.6");
 
 import { SettingsDialog } from "./SettingsDialog";
 import { useSettingsStore } from "../store/settingsStore";
